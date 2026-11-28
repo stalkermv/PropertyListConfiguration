@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing in this workflow publishes: the package is built and tested, and nothing is uploaded
+# or released.
+env:
+  # Hosted CI tests on the minimum supported Swift 6.2 toolchain.
+  DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+
+jobs:
+  test:
+    name: Test (Swift 6.2, strict concurrency)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Record the selected toolchain
+        run: |
+          set -euo pipefail
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR"
+          xcodebuild -version
+          xcrun swift --version
+          xcrun swiftc -version
+
+      - name: Resolve, build, and test with strict concurrency
+        run: |
+          set -euo pipefail
+          xcrun swift package resolve
+          xcrun swift build -Xswiftc -strict-concurrency=complete
+          xcrun swift test -Xswiftc -strict-concurrency=complete --parallel
